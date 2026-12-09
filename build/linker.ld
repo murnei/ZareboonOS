@@ -12,7 +12,15 @@ SECTIONS {
 
     .rodata : { *(.rodata*) }
     .data   : { *(.data*)   }
-    .bss    : { *(.bss*) *(COMMON) }
+
+    .bss : {
+        *(.bss*)
+        *(COMMON)
+        . = ALIGN(16);
+        kernel_stack_bottom = .;
+        . += 16384;
+        kernel_stack_top = .;
+    }
 
     /DISCARD/ : { *(.note*) *(.comment) *(.eh_frame*) }
 }

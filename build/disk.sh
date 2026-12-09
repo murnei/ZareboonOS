@@ -1,11 +1,33 @@
 #!/bin/bash
 set -e
 
+PROTOTYPE="fs_prototype"
 DISK_NAME="fat_area.img"
 CHOICE=
 SRC="zrn"
 INC="zrn/inc"
-CFLAGS="-target i386-pc-none-elf -march=i386 -ffreestanding -fno-pie -fno-stack-protector -nostdlib -nostdinc -O2 -I$INC"
+
+create_disk() {
+    rm -f "$DISK_NAME"
+
+    dd if=/dev/zero of="$DISK_NAME" bs=1M count=64
+    mkfs.vfat -F 32 -n "DUD_DATA" "$DISK_NAME"
+    mcopy -i $DISK_NAME -s $PROTOTYPE/* ::/
+}
+
+copy_file() {
+    read -p "enter file name: " CHOICE
+    CLEAN_NAME=$(basename "$CHOICE")
+
+    mcopy -o -D o -i "$DISK_NAME" "$CHOICE" "::$CLEAN_NAME"
+}
+
+delete_file() {
+    mdir -i "$DISK_NAME" ::*
+    echo ""
+    read -p "enter file name: " CHOICE
+    mdel -i "$DISK_NAME" "::$CHOICE"
+}
 
 while true; do
     clear
@@ -20,8 +42,7 @@ while true; do
     echo "0 - exit"
     echo "1 - create/recreate disk in fat32"
     echo "2 - copy file on disk"
-    echo "3 - compile and copy on disk"
-    echo "4 - delete files from disk"
+    echo "3 - delete files from disk"
 
     read -p "your choice: " CHOICE
 
@@ -31,31 +52,13 @@ while true; do
         break
         ;;
     1)
-        rm -f $DISK_NAME
-
-        dd if=/dev/zero of="$DISK_NAME" bs=1M count=64
-        mkfs.vfat -F 32 -n "DUD_DATA" "$DISK_NAME"
+        create_disk
         ;;
     2)
-        read -p "enter file name: " CHOICE
-        CLEAN_NAME=$(basename "$CHOICE")
-
-        mcopy -o -D o -i "$DISK_NAME" "$CHOICE" "::$CLEAN_NAME"
+        copy_file
         ;;
     3)
-        read -p "enter file name without extension: " CHOICE
-        clang $CFLAGS -c "$SRC/$CHOICE.c" -o "$SRC/$CHOICE.zrn"
-
-        ld -m elf_i386 -T zrn/zrn.ld --oformat binary "$SRC/$CHOICE.zrn" -o $SRC/$CHOICE
-
-        mcopy -o -D o -i "$DISK_NAME" "$SRC/$CHOICE" "::$CHOICE.zrn"
-        rm $SRC/$CHOICE.zrn
-        ;;
-    4)
-        mdir -i "$DISK_NAME" ::*
-        echo ""
-        read -p "enter file name: " CHOICE
-        mdel -i "$DISK_NAME" "::$CHOICE"
+        delete_file
         ;;
     *)
         echo "Usage: no choice found"

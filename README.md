@@ -1,70 +1,33 @@
 # ZareboonOS
 
-**ZareboonOS** is a hobby x86 operating system written from scratch in **C and Assembly**.
+**ZareboonOS** is a standalone 32-bit x86 hobby operating system written from scratch in **C** and **NASM Assembly**, without external kernels or standard libraries.
 
-The project started as an experiment in low-level programming and operating system development and has grown into a standalone system with its own filesystem support, executable format, system calls, and userspace environment.
+## Features
 
-## Current state
+- **Boot & Graphics**: Two-stage bootloader entering 32-bit protected mode and configuring a **1024×768** VBE linear framebuffer with a double-buffered display API.
+- **Storage & FAT32**: Auto-detected **NVMe** and **ATA** disk drivers with a custom read/write **FAT32** filesystem supporting nested directories and path resolution.
+- **Interactive Shell**: Built-in console shell with line editing, command history, file/directory utilities (`ls`, `cd`, `cat`, `cp`, `mv`, `rm`, `mkdir`, `rmdir`), and `zash` batch scripts (runs `/home/zrk.zh` at startup).
+- **`.ZRN` Runtime & Syscalls**: Flat `.ZRN` binary loader (`0x00400000`) with a 30-entry syscall table covering graphics, `kmalloc`/`kfree` heap, filesystem I/O, PIT/RTC timing, and PS/2 keyboard/mouse events.
+- **Interrupts & Diagnostics**: Remapped PIC, IDT handlers, and a kernel panic screen displaying CPU exceptions and control registers.
 
-ZareboonOS currently supports:
+## Current status
 
-* x86 architecture
-* **1024×768** graphics mode
-* **FAT32** filesystem
-* Reading files from disk
-* External `.zrn` programs and scripts
-* A custom syscall-based system API
-* Execution of third-party `.zrn` programs
-* A custom runtime environment
-* Kernel and userspace components
-* C and Assembly code throughout the system
-
-The system is designed to run independently rather than as an application on top of another operating system.
-
-## `.zrn` programs
-
-ZareboonOS has its own program format and scripting environment.
-
-`.zrn` programs can be stored on the FAT32 filesystem and launched directly by the operating system.
-
-Programs interact with the system through the ZareboonOS syscall API instead of directly depending on kernel internals.
-
-This allows external programs to use functionality provided by the operating system while remaining separate from the kernel itself.
-
-## Architecture
-
-The project is primarily written in:
-
-* **C** — kernel, filesystem, system APIs and system logic
-* **Assembly** — boot code, low-level CPU operations and entry points
-
-The system is built from the ground up without using an existing operating-system kernel or framework.
-
-## Filesystem
-
-ZareboonOS uses **FAT32** as its filesystem.
-
-The kernel contains its own FAT32 implementation for accessing files stored on disk. This is used by the system to load files and execute `.zrn` programs.
+Early experimental stage (**v0.4 Hamster**), actively developed and tested in QEMU. The OS runs in single-tasking protected mode without virtual memory/paging or multitasking, focused on low-level OS development and custom userspace tooling.
 
 ## Building
 
-The project is currently built using an x86 cross-compilation toolchain and custom build scripts.
+Requires `nasm`, `gcc` (multilib) + `ld` (or `clang` + `lld`), `dosfstools`, `mtools`, and `qemu-system-x86_64`:
 
-Build instructions are provided in the repository.
+```bash
+cd build
+./disk.sh       # choose 1 to generate fat_area.img from fs_prototype/
+./lin_build.sh  # build and launch in QEMU (or ./build.sh for Clang + VNC)
+```
 
-## Status
+Pass `nvme` (e.g., `./lin_build.sh nvme`) to boot with an emulated NVMe drive instead of IDE/ATA.
 
-ZareboonOS is an experimental hobby operating system.
+## Project structure
 
-The project is primarily intended for:
-
-* learning operating system development;
-* experimenting with low-level programming;
-* exploring x86 architecture;
-* developing custom system interfaces and runtimes.
-
-It is not intended to replace a general-purpose operating system.
-
-## License
-
-ZareboonOS is licensed under the **GNU General Public License v3.0**.
+- `asm/` — MBR bootloader, stage-2 VBE/GDT loader, and ISR stubs
+- `inc/`, `src/` — freestanding kernel (`drivers/`, `fs/`, `interrupts/`, `lib/`, `shell/`, `video/`)
+- `build/` — linker script, build/disk scripts, and `fs_prototype/` (FAT32 image root)

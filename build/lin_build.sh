@@ -5,18 +5,22 @@ ASM="../asm"
 SRC="../src"
 INC="../inc"
 
-FS_LBA=64
+FS_LBA=96
 KERNEL_LBA=3
 
 CFLAGS=(
-    -target i386-pc-none-elf
-    -march=i386
+    -m32
+    -march=i686
+    -O2
     -ffreestanding
     -fno-pie
     -fno-stack-protector
     -nostdlib
     -nostdinc
-    -O2
+    -fomit-frame-pointer
+    -mregparm=3
+    -fno-asynchronous-unwind-tables
+    -fno-unwind-tables
     "-I$INC"
 )
 
@@ -41,21 +45,22 @@ OBJS=("source/entry.o")
 
 echo "[3/7] Compiling C sources..."
 
-for src in "$SRC"/*.c; do
+while IFS= read -r src; do
     obj="source/$(basename "${src%.c}.o")"
 
-    clang "${CFLAGS[@]}" \
+    gcc "${CFLAGS[@]}" \
         -c "$src" \
         -o "$obj"
 
     OBJS+=("$obj")
-done
+done < <(find "$SRC" -type f -name '*.c' | sort)
 
 echo "[4/7] Linking kernel..."
 
 ld -m elf_i386 \
     -T linker.ld \
     --oformat binary \
+    --gc-sections \
     "${OBJS[@]}" \
     -o source/kernel.bin
 
@@ -144,13 +149,20 @@ sync_fat_back() {
 }
 trap sync_fat_back EXIT
 
-echo "[7/7] Starting QEMU..."
+DISK_DEV=(-device ide-hd,drive=disk,bootindex=0)
+if [ "$1" = "nvme" ] || [ "$DISK" = "nvme" ]; then
+    DISK_DEV=(-device nvme,serial=zareboon-nvme,drive=disk,bootindex=0)
+    echo "Using NVMe drive..."
+fi
 
 qemu-system-x86_64 \
+    -m 1G \
     -drive file=os_image.bin,format=raw,if=none,id=disk \
-    -device ide-hd,drive=disk,bootindex=0 \
+    "${DISK_DEV[@]}" \
     -monitor stdio \
     -d int,cpu_reset \
     -D qemu_debug.log \
-    -no-reboot \
-    -no-shutdown
+    -audiodev pipewire,id=speaker \
+    -machine pcspk-audiodev=speaker \
+    ${QEMU_EXTRA_ARGS} \
+    "$@"

@@ -1,30 +1,14 @@
-#include "stdint.h"
-
-#include "stdio.h"
-#include "io.h"
+#include "lib/stdio.h"
+#include "lib/stdint.h"
+#include "drivers/rtc.h"
 #include "time.h"
 
 #define TIMER_FREQUENCY 100
 
-volatile uint32_t timer_ticks = 0;
+extern volatile uint32_t timer_ticks;
 
-uint8_t bcd_to_bin(uint8_t bcd) {
-    return ((bcd & 0xF0) >> 4) * 10 + ((bcd & 0x0F));
-}
-
-void get_time(struct time_now* t) {
-    outb(0x70, 0x00);
-    t->seconds = bcd_to_bin(inb(0x71));
-    outb(0x70, 0x02);
-    t->minutes = bcd_to_bin(inb(0x71));
-    outb(0x70, 0x04);
-    t->hours = bcd_to_bin(inb(0x71));
-}
-
-void timer_handler_c() {
-    timer_ticks++;
-
-    outb(0x20, 0x20);
+uint32_t get_uptime(void) {
+    return timer_ticks / TIMER_FREQUENCY;
 }
 
 void sleep(const uint32_t ms) {
@@ -41,6 +25,10 @@ void sleep(const uint32_t ms) {
             break;
         }
     }
+}
+
+uint32_t get_ticks(void) {
+    return timer_ticks;
 }
 
 void print_format_time() {

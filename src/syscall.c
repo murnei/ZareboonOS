@@ -1,18 +1,22 @@
-#include "stdint.h"
+#include "drivers/mouse.h"
+#include "drivers/keyboard.h"
+#include "lib/stdint.h"
+#include "lib/stdlib.h"
+#include "fs/file.h"
+#include "fs/directory.h"
+#include "video/display.h"
+#include "video/console.h"
+#include "shell/args.h"
 #include "time.h"
-#include "display.h"
-#include "fs.h"
-#include "args.h"
+#include "system.h"
+#include "loader.h"
 
-void clear(void);
 void print_char(uint8_t ch, uint32_t color);
-void sleep(const uint32_t ms);
 void get_time(struct time_now* t);
-void make_dir(uint8_t* name);
-void remove_dir(uint8_t* name);
-int fs_create_file(const uint8_t* name);
-int fs_write_file(const uint8_t* name, const uint8_t* data, uint32_t size);
+void get_mouse_event(mouse_event_t* event);
+int get_file_size(const char* filename, size_t* size);
 char keyboard_read_char(void);
+bool is_mouse_event(void);
 const uint8_t* get_font(uint8_t c);
 
 typedef enum {
@@ -33,6 +37,19 @@ typedef enum {
     SYS_WRITE_FILE = 14,
     SYS_READ_FILE = 15,
     SYS_ARGS = 16,
+    SYS_EXIT = 17,
+    SYS_IS_MOUSE_EVENT = 18,
+    SYS_GET_MOUSE_EVENT = 19,
+    SYS_GET_FILE_SIZE = 20,
+    SYS_DISPLAY_GET_PIXEL = 21,
+    SYS_KMALLOC = 22,
+    SYS_KFREE = 23,
+    SYS_REBOOT = 24,
+    SYS_SHUTDOWN = 25,
+    SYS_GET_BACKBUFFER = 26,
+    SYS_MARK_DIRTY = 27,
+    SYS_GET_TICKS = 28,
+    SYS_GET_KEY_EVENT = 29,
     SYS_COUNT
 } syscall_id_t;
 
@@ -62,9 +79,24 @@ void syscalls_init(void) {
     syscall_table[SYS_PUTC] = (void*)print_char;
     syscall_table[SYS_CREATE_FILE] = (void*)fs_create_file;
     syscall_table[SYS_WRITE_FILE] = (void*)fs_write_file;
+    syscall_table[SYS_READ_FILE] = (void*)sys_read_file;
     syscall_table[SYS_ARGS] = (void*)args_get;
+    syscall_table[SYS_EXIT] = (void*)app_abort;
+    syscall_table[SYS_IS_MOUSE_EVENT] = (void*)is_mouse_event;
+    syscall_table[SYS_GET_MOUSE_EVENT] = (void*)get_mouse_event;
+    syscall_table[SYS_GET_FILE_SIZE] = (void*)get_file_size;
+    syscall_table[SYS_DISPLAY_GET_PIXEL] = (void*)display_get_pixel;
+    syscall_table[SYS_KMALLOC] = (void*)kmalloc;
+    syscall_table[SYS_KFREE] = (void*)kfree;
+    syscall_table[SYS_REBOOT] = (void*)system_reboot;
+    syscall_table[SYS_SHUTDOWN] = (void*)system_shutdown;
+    syscall_table[SYS_GET_BACKBUFFER] = (void*)get_backbuffer;
+    syscall_table[SYS_MARK_DIRTY] = (void*)display_mark_dirty;
+    syscall_table[SYS_GET_TICKS] = (void*)get_ticks;
+    syscall_table[SYS_GET_KEY_EVENT] = (void*)keyboard_read_event;
 }
 
 void* get_syscall_table(void) {
     return (void*)syscall_table;
 }
+

@@ -4,6 +4,7 @@ section .text.entry
 
 global _start
 
+extern kernel_stack_top
 extern kernel_main
 extern graphic_init
 extern isr_handler_c
@@ -13,14 +14,13 @@ extern timer_handler_c
 global timer_isr_stub
 global isr_stub_table
 global keyboard_isr_stub
+global mouse_isr_stub
 
 _start:
-   push ebx
+   mov esp, kernel_stack_top
+   mov eax, ebx
 
    call graphic_init
-
-   add esp, 4
-
    call kernel_main
 
 loop:
@@ -52,23 +52,23 @@ isr_stub_table:
 
 isr_common_stub:
     pushad
-
+    mov eax, [esp + 32]
     call isr_handler_c
-
     popad
-
     add esp, 8
-
     iretd
 
 keyboard_isr_stub:
-    pushad
-    call keyboard_handler_c
-    popad
-    iretd
+    push 0
+    push 32
+    jmp isr_common_stub
 
 timer_isr_stub:
-    pushad
-    call timer_handler_c
-    popad
-    iretd
+    push 0
+    push 33
+    jmp isr_common_stub
+
+mouse_isr_stub:
+    push 0
+    push 44
+    jmp isr_common_stub
